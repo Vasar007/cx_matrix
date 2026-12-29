@@ -65,7 +65,7 @@ Without CMake, copy `cx_matrix.hpp`, `cx_math.h` and `cx_algorthms.hpp` from [So
 ## What you can compute
 
 - Sums, differences, products, scaling and powers with operators. `^` is the power, so write `(a ^ 3)` in parentheses.
-- `solve` for a system with one solution, and `band_solve` for a band matrix. The third argument of `band_solve` is the full width of the band, for example 3 for a tridiagonal matrix.
+- `solve` for a system with one solution, and `band_solve` for a band matrix. The third argument of `band_solve` is `2k + 1`. Here `k` is the largest distance of a nonzero element from the main diagonal. For a tridiagonal matrix, this is 3.
 - `inverse`, `transpose`, `augment`, `gaussian_eliminate` and `row_reduce_from_gaussian`.
 - `find_max_element`, `is_empty` and `calculate_elements_sum`.
 
@@ -111,7 +111,7 @@ The random generator in `cx_random.hpp` follows an [episode of C++ Weekly][rando
 [scan]: https://github.com/Vasar007/cx_matrix/actions/workflows/codeql.yml?query=branch%3Amaster
 [codefactor grade]: https://www.codefactor.io/repository/github/vasar007/cx_matrix/badge
 [codefactor]: https://www.codefactor.io/repository/github/vasar007/cx_matrix
-[demo]: https://godbolt.org/z/Tn91x8dY6
+[demo]: https://godbolt.org/z/GvWqKzMdM
 [limits]: https://github.com/Vasar007/cx_matrix/issues/33
 [issues]: https://github.com/Vasar007/cx_matrix/issues
 [license-badge]: https://img.shields.io/github/license/Vasar007/cx_matrix
