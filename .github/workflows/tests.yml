@@ -1,0 +1,51 @@
+name: Tests
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    # The branch rules require these names. Keep versions out of them.
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: GCC on Linux
+            os: ubuntu-latest
+            compiler: g++
+          - name: Clang on Linux
+            os: ubuntu-latest
+            compiler: clang++
+          - name: MSVC on Windows
+            os: windows-latest
+            compiler: cl
+          - name: AppleClang on macOS
+            os: macos-latest
+            compiler: clang++
+    env:
+      CXX: ${{ matrix.compiler }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build and test each standard
+        run: |
+          for standard in 17 20 23; do
+            echo "::group::C++$standard"
+            cmake -S . -B "build/$standard" -DCMAKE_BUILD_TYPE=Release \
+              -DCMAKE_CXX_STANDARD="$standard" -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
+            cmake --build "build/$standard" --config Release
+            ctest --test-dir "build/$standard" -C Release --output-on-failure --no-tests=error
+            echo "::endgroup::"
+          done

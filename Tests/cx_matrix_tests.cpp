@@ -1,0 +1,264 @@
+// Compile-time checks are in static_assert, thus a successful build is already a part of the test.
+
+#include "cx_matrix.hpp"
+
+#include <sstream>
+
+#include "check.hpp"
+
+
+namespace
+{
+
+template <std::size_t Rows, std::size_t Columns>
+using matrix = vv::cx_matrix<double, Rows, Columns>;
+
+template <std::size_t Rows, std::size_t Columns>
+using int_matrix = vv::cx_matrix<int, Rows, Columns>;
+
+constexpr matrix<2, 2> square{ 2.0, 1.0,
+                               1.0, 3.0 };
+constexpr matrix<2, 3> wide{ 1.0, 2.0, 3.0,
+                             4.0, 5.0, 6.0 };
+constexpr matrix<2, 1> right_side{ 3.0, 5.0 };
+constexpr auto identity = matrix<2, 2>::create_identity();
+
+
+// Comparison.
+static_assert(square == square);
+static_assert(!(square == identity));
+static_assert(square != identity);
+static_assert(!(square != square));
+// Only the last element differs.
+static_assert(square != matrix<2, 2>{ 2.0, 1.0, 1.0, 4.0 });
+
+
+// Creation.
+static_assert(matrix<2, 2>(7.0) == matrix<2, 2>{ 7.0, 7.0, 7.0, 7.0 });
+static_assert(matrix<2, 2>{ 1.0, 2.0, 3.0 } == matrix<2, 2>{ 1.0, 2.0, 3.0, 0.0 });
+static_assert(int_matrix<1, 2>{ 1, 2, 3 } == int_matrix<1, 2>{ 1, 2 });
+static_assert(identity == matrix<2, 2>{ 1.0, 0.0, 0.0, 1.0 });
+
+
+// Access.
+static_assert(wide.get_rows_number() == 2 && wide.get_columns_number() == 3);
+static_assert(wide.size() == std::pair<std::size_t, std::size_t>(2, 3));
+static_assert(wide.at(1, 0) == 4.0 && wide.at(1)[2] == 6.0 && wide[0][1] == 2.0);
+static_assert(wide.begin()->at(0) == 1.0 && wide.rbegin()->at(0) == 4.0);
+
+constexpr double sum_rows(const matrix<2, 3>& mat)
+{
+    double sum = 0.0;
+    for (const auto& row : mat)
+    {
+        for (const double elem : row)
+        {
+            sum += elem;
+        }
+    }
+    return sum;
+}
+
+static_assert(sum_rows(wide) == 21.0);
+static_assert(wide.calculate_elements_sum() == 21.0);
+
+
+// Arithmetic.
+static_assert(square + square == matrix<2, 2>{ 4.0, 2.0, 2.0, 6.0 });
+static_assert(square - identity == matrix<2, 2>{ 1.0, 1.0, 1.0, 2.0 });
+static_assert(-square == matrix<2, 2>{ -2.0, -1.0, -1.0, -3.0 });
+static_assert(square * 2.0 == matrix<2, 2>{ 4.0, 2.0, 2.0, 6.0 });
+static_assert(2.0 * square == square * 2.0);
+static_assert(square / 2.0 == matrix<2, 2>{ 1.0, 0.5, 0.5, 1.5 });
+static_assert(square * wide == matrix<2, 3>{ 6.0, 9.0, 12.0, 13.0, 17.0, 21.0 });
+static_assert((square ^ 0) == identity);
+static_assert((square ^ 1) == square);
+static_assert((square ^ 6) == square * square * square * square * square * square);
+static_assert((square ^ 7) == square * square * square * square * square * square * square);
+
+
+// Shape and order.
+static_assert(wide.transpose() == matrix<3, 2>{ 1.0, 4.0, 2.0, 5.0, 3.0, 6.0 });
+
+// Both orders, because a wrong offset fails in a different way for each of them.
+static_assert(matrix<2, 2>::augment(square, right_side)
+              == matrix<2, 3>{ 2.0, 1.0, 3.0, 1.0, 3.0, 5.0 });
+static_assert(matrix<2, 2>::augment(right_side, square)
+              == matrix<2, 3>{ 3.0, 2.0, 1.0, 5.0, 1.0, 3.0 });
+
+constexpr matrix<2, 3> with_swapped_rows(matrix<2, 3> mat, const std::size_t first,
+                                         const std::size_t second)
+{
+    mat.swap_rows(first, second);
+    return mat;
+}
+
+constexpr matrix<2, 3> with_swapped_columns(matrix<2, 3> mat, const std::size_t first,
+                                            const std::size_t second)
+{
+    mat.swap_columns(first, second);
+    return mat;
+}
+
+static_assert(with_swapped_rows(wide, 0, 1) == matrix<2, 3>{ 4.0, 5.0, 6.0, 1.0, 2.0, 3.0 });
+static_assert(with_swapped_rows(wide, 0, 2) == wide);
+static_assert(with_swapped_columns(wide, 0, 2)
+              == matrix<2, 3>{ 3.0, 2.0, 1.0, 6.0, 5.0, 4.0 });
+static_assert(with_swapped_columns(wide, 0, 3) == wide);
+
+constexpr matrix<2, 2> filled(matrix<2, 2> mat, const double value)
+{
+    mat.fill(value);
+    return mat;
+}
+
+static_assert(filled(square, 5.0) == matrix<2, 2>(5.0));
+
+
+// Search. square matrix is empty when no element differs from zero.
+static_assert(matrix<2, 2>{}.is_empty());
+static_assert(matrix<2, 2>(1e-11).is_empty());
+static_assert(!matrix<2, 2>(-1.0).is_empty());
+static_assert(matrix<2, 2>{ 1.0, 1.0, 1.0, 0.0 }.is_empty(1, 1));
+static_assert(int_matrix<2, 2>{}.is_empty());
+static_assert(!int_matrix<2, 2>{ 0, 0, 0, -1 }.is_empty());
+
+constexpr std::pair<std::size_t, std::size_t> first_row_end{ 0, 1 };
+constexpr std::pair<std::size_t, std::size_t> last{ 1, 1 };
+
+static_assert(matrix<2, 2>{ 1.0, -7.0, 3.0, 4.0 }.find_max_element() == first_row_end);
+static_assert(matrix<2, 2>{ 1.0, -7.0, 3.0, 4.0 }.find_max_element(1, 0) == last);
+static_assert(int_matrix<2, 2>{ 1, -7, 3, 4 }.find_max_element() == first_row_end);
+static_assert(vv::cx_matrix<unsigned, 2, 2>{ 1u, 7u, 3u, 9u }.find_max_element() == last);
+static_assert(vv::cx_matrix<short, 2, 2>{ 1, -7, 3, 4 }.find_max_element() == first_row_end);
+
+// The largest sum of absolute values in one row.
+static_assert(matrix<2, 2>{ 1.0, -7.0, 3.0, 4.0 }.calculate_condition_number() == 8.0);
+static_assert(int_matrix<2, 2>{ 1, -7, 3, 4 }.calculate_condition_number() == 8);
+
+
+// Linear systems.
+template <std::size_t Rows, std::size_t Columns>
+constexpr bool is_near(const matrix<Rows, Columns>& lhs, const matrix<Rows, Columns>& rhs)
+{
+    return (lhs - rhs).is_empty();
+}
+
+static_assert(is_near(matrix<2, 2>::solve(square, right_side), matrix<2, 1>{ 0.8, 1.4 }));
+static_assert(is_near(square * square.inverse(), identity));
+// The first pivot is zero, thus the rows change places.
+static_assert(matrix<2, 2>{ 0.0, 2.0, 4.0, 0.0 }.inverse()
+              == matrix<2, 2>{ 0.0, 0.25, 0.5, 0.0 });
+
+constexpr matrix<3, 3> band{ 2.0, 1.0, 0.0,
+                             1.0, 3.0, 1.0,
+                             0.0, 1.0, 2.0 };
+static_assert(is_near(matrix<3, 3>::band_solve(band, matrix<3, 1>{ 4.0, 10.0, 8.0 }, 3.0),
+                      matrix<3, 1>{ 1.0, 2.0, 3.0 }));
+
+static_assert(matrix<2, 3>::dot_product(wide, square, 1) == 17.0);
+
+constexpr matrix<2, 3> system{ 2.0, 4.0, 10.0,
+                               1.0, 3.0, 7.0 };
+static_assert(system.gaussian_eliminate() == matrix<2, 3>{ 2.0, 4.0, 10.0, 0.0, 1.0, 2.0 });
+static_assert(system.gaussian_eliminate().row_reduce_from_gaussian()
+              == matrix<2, 3>{ 1.0, 0.0, 1.0, 0.0, 1.0, 2.0 });
+
+
+template <class Function>
+bool throws_domain_error(Function function)
+{
+    try
+    {
+        function();
+    }
+    catch (const std::domain_error&)
+    {
+        return true;
+    }
+    return false;
+}
+
+void check_errors()
+{
+    const matrix<2, 2> singular{ 1.0, 2.0, 2.0, 4.0 };
+    check(throws_domain_error([&] { matrix<2, 2>::solve(singular, right_side); }),
+          "solve rejects a singular matrix");
+
+    bool out_of_range = false;
+    try
+    {
+        square.at(2, 0);
+    }
+    catch (const std::out_of_range&)
+    {
+        out_of_range = true;
+    }
+    check(out_of_range, "at rejects a row outside the matrix");
+
+    check(matrix<2, 2>::get_error_matrix().is_error_matrix(), "a NaN matrix is an error matrix");
+    check(!square.is_error_matrix(), "an ordinary matrix is not an error matrix");
+    check(!int_matrix<2, 2>{}.is_error_matrix(), "an integer matrix is not an error matrix");
+}
+
+void check_swap()
+{
+    auto left = square;
+    auto right = identity;
+    left.swap(right);
+    check(left == identity && right == square, "swap exchanges two matrices");
+}
+
+void check_raw_data()
+{
+    auto mat = wide;
+    // The elements of a row are next to each other.
+    mat.raw_data()[1] = 9.0;
+    check(mat.at(0, 1) == 9.0, "raw_data points to the elements");
+    mat.data().at(1).at(2) = 8.0;
+    check(mat.at(1, 2) == 8.0, "data gives the rows");
+}
+
+void check_streams()
+{
+    std::stringstream stream;
+    stream << int_matrix<2, 3>{ 1, 2, 3, 4, 5, 6 };
+    check(stream.str() == "[2x3]\n1 2 3 \n4 5 6 \n", "output");
+
+    std::istringstream input("1 2 3 4 5 6");
+    int_matrix<2, 3> parsed{};
+    input >> parsed;
+    check(parsed == int_matrix<2, 3>{ 1, 2, 3, 4, 5, 6 }, "input");
+}
+
+void check_rows()
+{
+    // The operators for one row are in the namespace vv.
+    using namespace vv;
+
+    const auto first = wide.at(0);
+    const auto second = wide.at(1);
+    using row = matrix<2, 3>::row_container;
+
+    check(first + second == row{ 5.0, 7.0, 9.0 }, "row plus row");
+    check(second - first == row{ 3.0, 3.0, 3.0 }, "row minus row");
+    check(first + 1.0 == row{ 2.0, 3.0, 4.0 }, "row plus value");
+    check(1.0 + first == first + 1.0, "value plus row");
+    check(first - 1.0 == row{ 0.0, 1.0, 2.0 }, "row minus value");
+    check(first * 2.0 == row{ 2.0, 4.0, 6.0 }, "row times value");
+    check(2.0 * first == first * 2.0, "value times row");
+    check(second / 2.0 == row{ 2.0, 2.5, 3.0 }, "row divided by value");
+}
+
+} // namespace
+
+
+int main()
+{
+    check_errors();
+    check_swap();
+    check_raw_data();
+    check_streams();
+    check_rows();
+    return failures;
+}

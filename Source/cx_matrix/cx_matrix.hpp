@@ -7,11 +7,15 @@
 #include <array>
 #include <stdexcept>
 #include <initializer_list>
+#include <istream>
+#include <limits>
+#include <ostream>
 #include <string>
 #include <cmath>
 #include <cassert>
 #include <iterator>
 #include <type_traits>
+#include <utility>
 
 #include "cx_math.h"
 #include "cx_algorthms.hpp"
@@ -51,7 +55,9 @@ public:
     using const_reference                = const value_type&;
 
 
-    static constexpr value_type EPS = static_cast<value_type>(1e-10);
+    // The smallest absolute value that does not count as zero.
+    static constexpr value_type EPS =
+        static_cast<value_type>(std::is_integral_v<value_type> ? 1.0 : 1e-10);
 
 
     static_assert(std::is_arithmetic_v<value_type>, "Matrix elements type has to be arithmetic!");
@@ -325,7 +331,7 @@ public:
     }
 
 
-    void swap(cx_matrix& other) noexcept(std::is_nothrow_swappable_v<container>)
+    void swap(cx_matrix& other) noexcept(std::is_nothrow_swappable_v<data_container>)
     {
         std::swap(_data, other.data());
     }
@@ -383,7 +389,7 @@ public:
         {
             for (size_type j = start_column_index; j < Columns; ++j)
             {
-                if (cx::abs(_data.at(i).at(j)) >= eps)
+                if (_abs(_data.at(i).at(j)) >= eps)
                 {
                     return false;
                 }
@@ -395,10 +401,14 @@ public:
 
     bool is_error_matrix() const noexcept
     {
-        //const auto is_nan = [](const value_type x) { return std::isnan(x); };
+        // MSVC has no std::isnan for integers.
+        const auto is_nan = [](const value_type x)
+        {
+            return std::isnan(static_cast<double>(x));
+        };
         for (const auto& row : _data)
         {
-            if (!detail::all_of(std::begin(row), std::end(row), std::isnan<value_type>))
+            if (!detail::all_of(std::begin(row), std::end(row), is_nan))
             {
                 return false;
             }
@@ -424,9 +434,10 @@ public:
         {
             for (size_type j = start_column_index; j < Columns; ++j)
             {
-                if (cx::abs(_data.at(i).at(j)) > abs_max)
+                const auto abs_value = _abs(_data.at(i).at(j));
+                if (abs_value > abs_max)
                 {
-                    abs_max = cx::abs(_data.at(i).at(j));
+                    abs_max = abs_value;
                     row = i;
                     column = j;
                 }
@@ -440,7 +451,7 @@ public:
     {
         constexpr auto abs_plus = [](const value_type a, const value_type b)
         {
-            return cx::abs(a) + cx::abs(b);
+            return static_cast<value_type>(_abs(a) + _abs(b));
         };
 
         // Using the norm of infinity for matrices.
@@ -651,7 +662,7 @@ public:
                 }
                 else
                 {
-                    AB.at(i, j) = B.at(i, j - Columns_B);
+                    AB.at(i, j) = B.at(i, j - Columns_A);
                 }
             }
         }
@@ -839,6 +850,19 @@ public:
 
 
 private:
+    // Unlike cx::abs, it also takes integers.
+    static constexpr value_type _abs(const value_type value) noexcept
+    {
+        if constexpr (std::is_integral_v<value_type>)
+        {
+            return value < value_type{} ? static_cast<value_type>(value_type{} - value) : value;
+        }
+        else
+        {
+            return cx::abs(value);
+        }
+    }
+
     constexpr auto _exp_helper(const cx_matrix& mat, const int value) const noexcept
     {
         if (value == 0)
@@ -990,8 +1014,8 @@ constexpr bool operator==(const cx_matrix<value_type, Rows, Columns>& lhs,
 
     for (size_type row_index = 0; row_index < Rows; ++row_index)
     {
-        if (!detail::equal(std::begin(lhs(row_index)), std::end(lhs(row_index)),
-            std::begin(rhs(row_index))))
+        if (!detail::equal(std::begin(lhs.at(row_index)), std::end(lhs.at(row_index)),
+            std::begin(rhs.at(row_index))))
         {
             return false;
         }
