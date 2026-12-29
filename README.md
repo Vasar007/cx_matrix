@@ -59,19 +59,20 @@ Run `cmake -B build` and `cmake --build build`. Then start `build/app`. With Vis
 1
 ```
 
-You can also [try it on Compiler Explorer][demo] with no installation.
+You can also [try the library on Compiler Explorer][demo] with no installation. The program there multiplies two matrices.
 Without CMake, copy `cx_matrix.hpp`, `cx_math.h` and `cx_algorthms.hpp` from [Source](Source) into one folder of your project.
 
 ## What you can compute
 
 - Sums, differences, products, scaling and powers with operators. `^` is the power, so write `(a ^ 3)` in parentheses.
-- `solve` for a system with one solution, and `band_solve` for a band matrix.
+- `solve` for a system with one solution, and `band_solve` for a band matrix. The third argument of `band_solve` is the full width of the band, for example 3 for a tridiagonal matrix.
 - `inverse`, `transpose`, `augment`, `gaussian_eliminate` and `row_reduce_from_gaussian`.
 - `find_max_element`, `is_empty` and `calculate_elements_sum`.
 
-A system without one solution throws `std::domain_error`. In a `constexpr` variable, the build stops instead.
+`solve` and `inverse` take a square matrix. For a singular one, they throw `std::domain_error`. In a `constexpr` variable, the build stops instead.
 The functions for linear systems need floating-point elements. `solve` and `inverse` treat a pivot below 1e-10 as zero, so they fit `double` matrices with elements near 1.
-`band_solve` never exchanges rows. It rejects a zero pivot, although the system can have a solution. Then use `solve`.
+`band_solve` never exchanges rows. It rejects an exact zero as a pivot, although the system can have a solution. Then use `solve`.
+A rounding error can hide the zero, and then the result of `band_solve` is wrong with no error.
 For `float` and other scales, read the [known limits][limits] first.
 
 The picture shows the generated code of a product. The program contains only the number 252.
@@ -110,7 +111,7 @@ The random generator in `cx_random.hpp` follows an [episode of C++ Weekly][rando
 [scan]: https://github.com/Vasar007/cx_matrix/actions/workflows/codeql.yml?query=branch%3Amaster
 [codefactor grade]: https://www.codefactor.io/repository/github/vasar007/cx_matrix/badge
 [codefactor]: https://www.codefactor.io/repository/github/vasar007/cx_matrix
-[demo]: https://godbolt.org/z/drPvb7xM5
+[demo]: https://godbolt.org/z/Tn91x8dY6
 [limits]: https://github.com/Vasar007/cx_matrix/issues/33
 [issues]: https://github.com/Vasar007/cx_matrix/issues
 [license-badge]: https://img.shields.io/github/license/Vasar007/cx_matrix

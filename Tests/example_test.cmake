@@ -27,6 +27,11 @@ function (read_block file language variable)
     set(${variable} "${text}\n" PARENT_SCOPE)
 endfunction ()
 
+# A build without a build type gives no configuration.
+if (NOT CONFIG)
+    set(CONFIG Release)
+endif ()
+
 # An old file cannot hide an error.
 file(REMOVE_RECURSE "${WORK_DIR}")
 
@@ -53,6 +58,14 @@ file(WRITE "${WORK_DIR}/app/CMakeLists.txt" "${project}")
 run(${configure} -S "${WORK_DIR}/app" -B "${WORK_DIR}/build" "${library}"
     "-DCMAKE_RUNTIME_OUTPUT_DIRECTORY=${WORK_DIR}/bin$<0:>"
 )
+if (PACKAGE)
+    # Another installed copy must not replace a broken package.
+    file(STRINGS "${WORK_DIR}/build/CMakeCache.txt" found REGEX "^cx_matrix_DIR:")
+    string(FIND "${found}" "=${WORK_DIR}/package/" position)
+    if (position EQUAL -1)
+        message(FATAL_ERROR "The example uses another package: ${found}")
+    endif ()
+endif ()
 run("${CMAKE_COMMAND}" --build "${WORK_DIR}/build" --config ${CONFIG})
 run("${WORK_DIR}/bin/app")
 
