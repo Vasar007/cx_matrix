@@ -513,8 +513,21 @@ public:
         {
             if (cx::abs(A.at(i, i)) < eps)
             {
-                // Pivot ~ 0 => throw error.
-                throw std::domain_error("Error: the coefficient cx_matrix has 0 as a pivot.");
+                // Pivot ~ 0 => take the row below with the largest element in this column.
+                size_type pivot_row = i;
+                for (size_type j = i + 1; j < Rows_; ++j)
+                {
+                    if (cx::abs(A.at(j, i)) > cx::abs(A.at(pivot_row, i)))
+                    {
+                        pivot_row = j;
+                    }
+                }
+                if (cx::abs(A.at(pivot_row, i)) < eps)
+                {
+                    throw std::domain_error("Error: the coefficient cx_matrix has 0 as a pivot.");
+                }
+                A.swap_rows(i, pivot_row);
+                b.swap_rows(i, pivot_row);
             }
 
             for (size_type j = i + 1; j < Rows_; ++j)
@@ -607,11 +620,9 @@ public:
             }
             for (size_type j = i + 1; j < Rows_A && j <= i + bandsBelow; ++j)
             {
-                size_type k = i + 1;
-                while (k < Columns_A && A.at(j, k))
+                for (size_type k = i + 1; k < Columns_A; ++k)
                 {
                     A.at(j, k) -= A.at(i, k) * A.at(j, i) / A.at(i, i);
-                    ++k;
                 }
                 b.at(j, 0) -= b.at(i, 0) * A.at(j, i) / A.at(i, i);
                 A.at(j, i) = value_type{};
@@ -620,8 +631,7 @@ public:
 
         // Back substitution.
         cx_matrix<value_type, Rows_b, 1> x{};
-        x.at(Rows_b - 1, 0) = b.at(Rows_b - 1, 0) / A.at(Rows_b - 1, Rows_b - 1);
-        for (size_type i = Rows_b - 2; ; --i)
+        for (size_type i = Rows_b - 1; ; --i)
         {
             value_type sum{};
             for (size_type j = i + 1; j < Rows_b; ++j)
@@ -659,6 +669,8 @@ public:
         augment(const cx_matrix<value_type, Rows_A, Columns_A>& A,
                 const cx_matrix<value_type, Rows_B, Columns_B>& B) noexcept
     {
+        static_assert(Rows_A == Rows_B, "Both matrices need the same number of rows!");
+
         cx_matrix<value_type, Rows_A, Columns_A + Columns_B> AB{};
         for (size_type i = 0; i < Rows_A; ++i)
         {
@@ -803,10 +815,10 @@ public:
                     }
                 }
                 result.at(i, j) = static_cast<value_type>(1);
+                --j;
             }
 
             --i;
-            --j;
         }
 
         return result;
@@ -815,9 +827,18 @@ public:
 
     constexpr cx_matrix inverse() const
     {
+        static_assert(Rows == Columns, "Only a square matrix has an inverse!");
+
         const auto I = create_identity();
         const auto AI = augment(*this, I);
         const auto U = AI.gaussian_eliminate();
+        for (size_type i = 0; i < Rows; ++i)
+        {
+            if (U.at(i, i) == value_type{})
+            {
+                throw std::domain_error("Error: the matrix is singular and has no inverse.");
+            }
+        }
         const auto IAInverse = U.row_reduce_from_gaussian();
 
         cx_matrix AInverse{};
