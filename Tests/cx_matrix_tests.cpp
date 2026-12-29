@@ -208,9 +208,10 @@ void check_errors()
 
     check(matrix<2, 2>::get_error_matrix().is_error_matrix(), "a NaN matrix is an error matrix");
     check(!square.is_error_matrix(), "an ordinary matrix is not an error matrix");
-    auto one_nan = square;
-    one_nan.at(0, 0) = std::numeric_limits<double>::quiet_NaN();
-    check(!one_nan.is_error_matrix(), "a matrix with one NaN is not an error matrix");
+    // Each row has a NaN and a number.
+    auto partial = square;
+    partial.at(0, 0) = partial.at(1, 1) = std::numeric_limits<double>::quiet_NaN();
+    check(!partial.is_error_matrix(), "a matrix with a number is not an error matrix");
     check(!int_matrix<2, 2>{}.is_error_matrix(), "an integer matrix is not an error matrix");
 }
 
