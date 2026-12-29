@@ -592,6 +592,7 @@ public:
     {
         static_assert(Columns_b == 1, "Matrix contains more than one columns in right hand "
                                       "side vector!");
+        static_assert(Rows_ == Columns_A, "Only a square matrix has exactly one solution!");
 
         const auto result_of_forw_subs = forward_substitution(A, b, eps);
 
