@@ -8,6 +8,11 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request stops the older run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   tests:
     # Branch rules can require these names. Keep versions out of them.

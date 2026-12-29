@@ -116,7 +116,7 @@ constexpr matrix<2, 2> filled(matrix<2, 2> mat, const double value)
 static_assert(filled(square, 5.0) == matrix<2, 2>(5.0));
 
 
-// Search. square matrix is empty when no element differs from zero.
+// Search. A matrix is empty when no element differs from zero.
 static_assert(matrix<2, 2>{}.is_empty());
 static_assert(matrix<2, 2>(1e-11).is_empty());
 static_assert(!matrix<2, 2>(-1.0).is_empty());

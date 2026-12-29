@@ -402,7 +402,18 @@ public:
 
     bool is_error_matrix() const noexcept
     {
-        const auto is_nan = [](const value_type x) { return std::isnan(x); };
+        // An integer is never NaN. Older versions of the MSVC library reject std::isnan for it.
+        const auto is_nan = []([[maybe_unused]] const value_type x)
+        {
+            if constexpr (std::is_floating_point_v<value_type>)
+            {
+                return std::isnan(x);
+            }
+            else
+            {
+                return false;
+            }
+        };
         for (const auto& row : _data)
         {
             if (!detail::all_of(std::begin(row), std::end(row), is_nan))
