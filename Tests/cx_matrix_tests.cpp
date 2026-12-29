@@ -160,6 +160,25 @@ static_assert(is_near(square * square.inverse(), identity));
 static_assert(matrix<2, 2>{ 0.0, 2.0, 4.0, 0.0 }.inverse()
               == matrix<2, 2>{ 0.0, 0.25, 0.5, 0.0 });
 
+// The first element is almost zero.
+static_assert(is_near(matrix<2, 2>{ 0.1 + 0.2 - 0.3, 1.0, 1.0, 1.0 }.inverse(),
+                      matrix<2, 2>{ -1.0, 1.0, 1.0, 0.0 }));
+static_assert(is_near(matrix<1, 1>{ 1e-11 }.inverse() * 1e-11, matrix<1, 1>{ 1.0 }));
+
+// Rows change places only for a zero pivot, and then the largest element is the pivot.
+static_assert(matrix<2, 2>::forward_substitution(matrix<2, 2>{ 1.0, 2.0, 4.0, 3.0 },
+                                                 right_side).first
+              == matrix<2, 2>{ 1.0, 2.0, 0.0, -5.0 });
+static_assert(is_near(matrix<3, 3>::solve(matrix<3, 3>{ 0.0, 1.0, 1.0,
+                                                        1e-9, 1.0, 0.0,
+                                                        1.0, 0.0, 1.0 },
+                                          matrix<3, 1>{ 5.0, 2.0 + 1e-9, 4.0 }),
+                      matrix<3, 1>{ 1.0, 2.0, 3.0 }));
+// The tolerance of the caller also holds for the solution. Zero stands for an exact comparison.
+static_assert(matrix<2, 2>::solve(matrix<2, 2>{ 0.0, 1.0, 1.0, 0.0 },
+                                  matrix<2, 1>{ 1e-12, 1.0 }, 0.0)
+              == matrix<2, 1>{ 1.0, 1e-12 });
+
 constexpr matrix<3, 3> band{ 2.0, 1.0, 0.0,
                              1.0, 3.0, 1.0,
                              0.0, 1.0, 2.0 };
@@ -171,6 +190,12 @@ static_assert(is_near(matrix<3, 3>::band_solve(matrix<3, 3>{ 1.0, 1.0, 1.0,
                                                              1.0, 3.0, 0.0,
                                                              0.0, 1.0, 2.0 },
                                                matrix<3, 1>{ 3.0, 4.0, 3.0 }, 5.0),
+                      matrix<3, 1>(1.0)));
+// The declared band is one element narrower than the upper part of the matrix.
+static_assert(is_near(matrix<3, 3>::band_solve(matrix<3, 3>{ 2.0, 1.0, 1.0,
+                                                             2.0, 3.0, 1.0,
+                                                             0.0, 1.0, 2.0 },
+                                               matrix<3, 1>{ 4.0, 6.0, 3.0 }, 3.0),
                       matrix<3, 1>(1.0)));
 static_assert(matrix<1, 1>::band_solve(matrix<1, 1>{ 2.0 }, matrix<1, 1>{ 4.0 }, 1.0)
               == matrix<1, 1>{ 2.0 });
@@ -206,6 +231,14 @@ bool throws_domain_error(Function function)
 
 void check_errors()
 {
+    check(throws_domain_error([]
+          {
+              matrix<2, 2>::band_solve(matrix<2, 2>{ 0.0, 1.0, 1.0, 0.0 }, right_side, 3.0);
+          }),
+          "band_solve rejects a zero pivot");
+    check(throws_domain_error([] { matrix<2, 2>{ 1e-11, 1.0, 1e-12, 1.0 }.inverse(); }),
+          "inverse rejects a column of small elements");
+
     bool out_of_range = false;
     try
     {

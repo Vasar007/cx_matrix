@@ -508,10 +508,15 @@ public:
         static_assert(Columns_b == 1, "Matrix contains more than one columns in right hand "
                                       "side vector!");
 
+        const auto is_zero = [eps](const value_type pivot)
+        {
+            return pivot == value_type{} || cx::abs(pivot) < eps;
+        };
+
         // Gaussian elimination.
         for (size_type i = 0; i < Rows_; ++i)
         {
-            if (cx::abs(A.at(i, i)) < eps)
+            if (is_zero(A.at(i, i)))
             {
                 // Pivot ~ 0 => take the row below with the largest element in this column.
                 size_type pivot_row = i;
@@ -522,7 +527,7 @@ public:
                         pivot_row = j;
                     }
                 }
-                if (cx::abs(A.at(pivot_row, i)) < eps)
+                if (is_zero(A.at(pivot_row, i)))
                 {
                     throw std::domain_error("Error: the coefficient cx_matrix has 0 as a pivot.");
                 }
@@ -597,7 +602,7 @@ public:
 
         const auto result_of_forw_subs = forward_substitution(A, b, eps);
 
-        return backward_substitution(result_of_forw_subs.first, result_of_forw_subs.second);
+        return backward_substitution(result_of_forw_subs.first, result_of_forw_subs.second, eps);
     }
 
 
@@ -620,7 +625,10 @@ public:
             }
             for (size_type j = i + 1; j < Rows_A && j <= i + bandsBelow; ++j)
             {
-                for (size_type k = i + 1; k < Columns_A; ++k)
+                // Zeros inside the band do not end the row. Outside it, the row ends when both
+                // elements are zero.
+                for (size_type k = i + 1;
+                     k < Columns_A && (k <= i + bandsBelow || A.at(j, k) || A.at(i, k)); ++k)
                 {
                     A.at(j, k) -= A.at(i, k) * A.at(j, i) / A.at(i, i);
                 }
@@ -830,13 +838,24 @@ public:
         static_assert(Rows == Columns, "Only a square matrix has an inverse!");
 
         const auto I = create_identity();
-        const auto AI = augment(*this, I);
+        auto AI = augment(*this, I);
+        // The elimination turns each later element below EPS into zero, thus the first pivot gets
+        // the same treatment. A single element needs no elimination.
+        const auto is_zero = [](const value_type pivot)
+        {
+            return pivot == value_type{} || (Rows > 1 && cx::abs(pivot) < EPS);
+        };
+        if (is_zero(AI.at(0, 0)))
+        {
+            AI.at(0, 0) = value_type{};
+        }
+
         const auto U = AI.gaussian_eliminate();
         for (size_type i = 0; i < Rows; ++i)
         {
-            if (U.at(i, i) == value_type{})
+            if (is_zero(U.at(i, i)))
             {
-                throw std::domain_error("Error: the matrix is singular and has no inverse.");
+                throw std::domain_error("Error: the matrix is singular, or a pivot is below EPS.");
             }
         }
         const auto IAInverse = U.row_reduce_from_gaussian();
