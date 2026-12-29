@@ -1,38 +1,28 @@
 ---
 name: Bug report
-about: Create a report to help us improve
-
+about: Report a problem
+title: "fix(<scope>): <what is wrong>"
+labels: bug
 ---
 
-**Describe the bug**
-A clear and concise description of what the bug is.
+## What happens
 
-**To Reproduce**
-Steps to reproduce the behavior:
+<!-- What you see. For a build error, copy the first error line. -->
 
-1. Go to '...'
-2. Click on '....'
-3. Scroll down to '....'
-4. See error
+## Steps to reproduce
 
-**Expected behavior**
-A clear and concise description of what you expected to happen.
+<!-- A short program that shows the problem, and the build command. -->
 
-**Screenshots**
-If applicable, add screenshots to help explain your problem.
+1.
 
-**Desktop (please complete the following information):**
+## Expected result
 
- - OS: [e.g. iOS]
- - Browser [e.g. chrome, safari]
- - Version [e.g. 22]
+<!-- What you expected instead. -->
 
-**Smartphone (please complete the following information):**
+## Version or commit
 
- - Device: [e.g. iPhone6]
- - OS: [e.g. iOS8.1]
- - Browser [e.g. stock browser, safari]
- - Version [e.g. 22]
+<!-- The commit where it happens. Write "unknown" if you do not know it. -->
 
-**Additional context**
-Add any other context about the problem here.
+## Environment
+
+<!-- The OS, the compiler with its version, and the C++ standard. -->
