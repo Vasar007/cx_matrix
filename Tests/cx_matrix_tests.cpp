@@ -163,6 +163,8 @@ static_assert(matrix<2, 2>{ 0.0, 2.0, 4.0, 0.0 }.inverse()
 // The first element is almost zero.
 static_assert(is_near(matrix<2, 2>{ 0.1 + 0.2 - 0.3, 1.0, 1.0, 1.0 }.inverse(),
                       matrix<2, 2>{ -1.0, 1.0, 1.0, 0.0 }));
+constexpr matrix<2, 2> small_column{ 9e-11, 1.0, 1.5e-10, 1.0 };
+static_assert(is_near(small_column * small_column.inverse(), identity));
 static_assert(is_near(matrix<1, 1>{ 1e-11 }.inverse() * 1e-11, matrix<1, 1>{ 1.0 }));
 
 // Rows change places only for a zero pivot, and then the largest element is the pivot.
@@ -174,7 +176,11 @@ static_assert(is_near(matrix<3, 3>::solve(matrix<3, 3>{ 0.0, 1.0, 1.0,
                                                         1.0, 0.0, 1.0 },
                                           matrix<3, 1>{ 5.0, 2.0 + 1e-9, 4.0 }),
                       matrix<3, 1>{ 1.0, 2.0, 3.0 }));
-// The tolerance of the caller also holds for the solution. Zero stands for an exact comparison.
+// A large tolerance does not remove small elements of the solution.
+static_assert(matrix<2, 2>::solve(matrix<2, 2>{ 1.0, 2048.0, 1.0, 4096.0 },
+                                  matrix<2, 1>{ 0.0, 1.0 }, 1e-3)
+              == matrix<2, 1>{ -1.0, 1.0 / 2048.0 });
+// Zero stands for an exact comparison.
 static_assert(matrix<2, 2>::solve(matrix<2, 2>{ 0.0, 1.0, 1.0, 0.0 },
                                   matrix<2, 1>{ 1e-12, 1.0 }, 0.0)
               == matrix<2, 1>{ 1.0, 1e-12 });
@@ -238,6 +244,13 @@ void check_errors()
           "band_solve rejects a zero pivot");
     check(throws_domain_error([] { matrix<2, 2>{ 1e-11, 1.0, 1e-12, 1.0 }.inverse(); }),
           "inverse rejects a column of small elements");
+    check(throws_domain_error([]
+          {
+              // The last row is the sum of the other rows. The first element is 2^-34.
+              constexpr double small = 1.0 / (1ull << 34);
+              matrix<3, 3>{ small, 1.0, 1.0, 1.0, 0.0, 2.0, 1.0 + small, 1.0, 3.0 }.inverse();
+          }),
+          "inverse rejects a singular matrix with a small first element");
 
     bool out_of_range = false;
     try

@@ -519,14 +519,7 @@ public:
             if (is_zero(A.at(i, i)))
             {
                 // Pivot ~ 0 => take the row below with the largest element in this column.
-                size_type pivot_row = i;
-                for (size_type j = i + 1; j < Rows_; ++j)
-                {
-                    if (cx::abs(A.at(j, i)) > cx::abs(A.at(pivot_row, i)))
-                    {
-                        pivot_row = j;
-                    }
-                }
+                const auto pivot_row = _find_pivot_row(A, i);
                 if (is_zero(A.at(pivot_row, i)))
                 {
                     throw std::domain_error("Error: the coefficient cx_matrix has 0 as a pivot.");
@@ -602,7 +595,10 @@ public:
 
         const auto result_of_forw_subs = forward_substitution(A, b, eps);
 
-        return backward_substitution(result_of_forw_subs.first, result_of_forw_subs.second, eps);
+        // A tolerance above EPS is only for the pivots. In the solution, it can remove a small
+        // element that the other elements depend on.
+        return backward_substitution(result_of_forw_subs.first, result_of_forw_subs.second,
+                                     std::min(eps, EPS));
     }
 
 
@@ -839,15 +835,16 @@ public:
 
         const auto I = create_identity();
         auto AI = augment(*this, I);
-        // The elimination turns each later element below EPS into zero, thus the first pivot gets
-        // the same treatment. A single element needs no elimination.
+        // gaussian_eliminate exchanges rows only for an exact zero, but it turns each element that it
+        // computes and that is below EPS into zero. Thus only the first pivot can be that small.
+        // A single element needs no elimination.
         const auto is_zero = [](const value_type pivot)
         {
             return pivot == value_type{} || (Rows > 1 && cx::abs(pivot) < EPS);
         };
         if (is_zero(AI.at(0, 0)))
         {
-            AI.at(0, 0) = value_type{};
+            AI.swap_rows(0, _find_pivot_row(AI, 0));
         }
 
         const auto U = AI.gaussian_eliminate();
@@ -916,6 +913,22 @@ private:
         {
             return value;
         }
+    }
+
+    // Looks for the largest absolute value on the diagonal and below it.
+    template <std::size_t Rows_, std::size_t Columns_>
+    static constexpr size_type _find_pivot_row(const cx_matrix<value_type, Rows_, Columns_>& mat,
+                                               const size_type column)
+    {
+        size_type pivot_row = column;
+        for (size_type i = column + 1; i < Rows_; ++i)
+        {
+            if (cx::abs(mat.at(i, column)) > cx::abs(mat.at(pivot_row, column)))
+            {
+                pivot_row = i;
+            }
+        }
+        return pivot_row;
     }
 
     constexpr auto _exp_helper(const cx_matrix& mat, const int value) const noexcept
