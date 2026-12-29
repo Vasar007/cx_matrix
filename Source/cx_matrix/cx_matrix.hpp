@@ -595,8 +595,8 @@ public:
 
         const auto result_of_forw_subs = forward_substitution(A, b, eps);
 
-        // The tolerance is only for the pivots. In the solution, a large one can remove a small
-        // element that the other elements depend on.
+        // The tolerance is only for the elimination. The solution keeps the default: a larger limit
+        // removes small elements that others depend on, and a smaller one keeps rounding errors.
         return backward_substitution(result_of_forw_subs.first, result_of_forw_subs.second);
     }
 

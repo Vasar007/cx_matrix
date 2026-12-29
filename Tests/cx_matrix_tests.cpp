@@ -180,6 +180,11 @@ static_assert(is_near(matrix<3, 3>::solve(matrix<3, 3>{ 0.0, 1.0, 1.0,
 static_assert(matrix<2, 2>::solve(matrix<2, 2>{ 1.0, 2048.0, 1.0, 4096.0 },
                                   matrix<2, 1>{ 0.0, 1.0 }, 1e-3)
               == matrix<2, 1>{ -1.0, 1.0 / 2048.0 });
+// A small tolerance does not let a rounding error into the solution.
+constexpr double large = 1ull << 40;
+static_assert(is_near(matrix<2, 2>::solve(matrix<2, 2>{ 49.0, 49.0 * large, 1.0, large + 0.001 },
+                                          matrix<2, 1>{ 49.0, 1.0 }, 0.0),
+                      matrix<2, 1>{ 1.0, 0.0 }));
 // With a tolerance of zero, only an exact zero is no pivot.
 static_assert(matrix<2, 2>::solve(matrix<2, 2>{ 0.0, 1.0, 1.0, 0.0 },
                                   matrix<2, 1>{ 2.0, 1.0 }, 0.0)
@@ -273,7 +278,7 @@ void check_errors()
 }
 
 // Goes through all 3x3 matrices with the elements -1, 0 and 1. The determinant tells which of them
-// have a solution.
+// have exactly one solution.
 void check_all_small_systems()
 {
     const matrix<3, 1> expected{ 1.0, -2.0, 3.0 };
