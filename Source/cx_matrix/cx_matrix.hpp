@@ -508,13 +508,24 @@ public:
         static_assert(Columns_b == 1, "Matrix contains more than one columns in right hand "
                                       "side vector!");
 
+        const auto is_zero = [eps](const value_type pivot)
+        {
+            return pivot == value_type{} || cx::abs(pivot) < eps;
+        };
+
         // Gaussian elimination.
         for (size_type i = 0; i < Rows_; ++i)
         {
-            if (cx::abs(A.at(i, i)) < eps)
+            if (is_zero(A.at(i, i)))
             {
-                // Pivot ~ 0 => throw error.
-                throw std::domain_error("Error: the coefficient cx_matrix has 0 as a pivot.");
+                // Pivot ~ 0 => take the row below with the largest element in this column.
+                const auto pivot_row = _find_pivot_row(A, i);
+                if (is_zero(A.at(pivot_row, i)))
+                {
+                    throw std::domain_error("Error: the coefficient cx_matrix has 0 as a pivot.");
+                }
+                A.swap_rows(i, pivot_row);
+                b.swap_rows(i, pivot_row);
             }
 
             for (size_type j = i + 1; j < Rows_; ++j)
@@ -581,9 +592,12 @@ public:
     {
         static_assert(Columns_b == 1, "Matrix contains more than one columns in right hand "
                                       "side vector!");
+        static_assert(Rows_ == Columns_A, "Only a square matrix has exactly one solution!");
 
         const auto result_of_forw_subs = forward_substitution(A, b, eps);
 
+        // The tolerance is only for the elimination. The solution keeps the default: a larger limit
+        // removes small elements that others depend on, and a smaller one keeps rounding errors.
         return backward_substitution(result_of_forw_subs.first, result_of_forw_subs.second);
     }
 
@@ -607,11 +621,12 @@ public:
             }
             for (size_type j = i + 1; j < Rows_A && j <= i + bandsBelow; ++j)
             {
-                size_type k = i + 1;
-                while (k < Columns_A && A.at(j, k))
+                // Zeros inside the band do not end the row. Outside it, the row ends when both
+                // elements are zero.
+                for (size_type k = i + 1;
+                     k < Columns_A && (k <= i + bandsBelow || A.at(j, k) || A.at(i, k)); ++k)
                 {
                     A.at(j, k) -= A.at(i, k) * A.at(j, i) / A.at(i, i);
-                    ++k;
                 }
                 b.at(j, 0) -= b.at(i, 0) * A.at(j, i) / A.at(i, i);
                 A.at(j, i) = value_type{};
@@ -620,8 +635,7 @@ public:
 
         // Back substitution.
         cx_matrix<value_type, Rows_b, 1> x{};
-        x.at(Rows_b - 1, 0) = b.at(Rows_b - 1, 0) / A.at(Rows_b - 1, Rows_b - 1);
-        for (size_type i = Rows_b - 2; ; --i)
+        for (size_type i = Rows_b - 1; ; --i)
         {
             value_type sum{};
             for (size_type j = i + 1; j < Rows_b; ++j)
@@ -659,6 +673,8 @@ public:
         augment(const cx_matrix<value_type, Rows_A, Columns_A>& A,
                 const cx_matrix<value_type, Rows_B, Columns_B>& B) noexcept
     {
+        static_assert(Rows_A == Rows_B, "Both matrices need the same number of rows!");
+
         cx_matrix<value_type, Rows_A, Columns_A + Columns_B> AB{};
         for (size_type i = 0; i < Rows_A; ++i)
         {
@@ -803,10 +819,10 @@ public:
                     }
                 }
                 result.at(i, j) = static_cast<value_type>(1);
+                --j;
             }
 
             --i;
-            --j;
         }
 
         return result;
@@ -815,9 +831,30 @@ public:
 
     constexpr cx_matrix inverse() const
     {
+        static_assert(Rows == Columns, "Only a square matrix has an inverse!");
+
         const auto I = create_identity();
-        const auto AI = augment(*this, I);
+        auto AI = augment(*this, I);
+        // gaussian_eliminate exchanges rows only for an exact zero, but it turns each element that it
+        // computes and that is below EPS into zero. Thus only the first pivot can be that small.
+        // A single element needs no elimination.
+        const auto is_zero = [](const value_type pivot)
+        {
+            return pivot == value_type{} || (Rows > 1 && cx::abs(pivot) < EPS);
+        };
+        if (is_zero(AI.at(0, 0)))
+        {
+            AI.swap_rows(0, _find_pivot_row(AI, 0));
+        }
+
         const auto U = AI.gaussian_eliminate();
+        for (size_type i = 0; i < Rows; ++i)
+        {
+            if (is_zero(U.at(i, i)))
+            {
+                throw std::domain_error("Error: the matrix is singular, or a pivot is below EPS.");
+            }
+        }
         const auto IAInverse = U.row_reduce_from_gaussian();
 
         cx_matrix AInverse{};
@@ -876,6 +913,22 @@ private:
         {
             return value;
         }
+    }
+
+    // Looks for the largest absolute value on the diagonal and below it.
+    template <std::size_t Rows_, std::size_t Columns_>
+    static constexpr size_type _find_pivot_row(const cx_matrix<value_type, Rows_, Columns_>& mat,
+                                               const size_type column)
+    {
+        size_type pivot_row = column;
+        for (size_type i = column + 1; i < Rows_; ++i)
+        {
+            if (cx::abs(mat.at(i, column)) > cx::abs(mat.at(pivot_row, column)))
+            {
+                pivot_row = i;
+            }
+        }
+        return pivot_row;
     }
 
     constexpr auto _exp_helper(const cx_matrix& mat, const int value) const noexcept

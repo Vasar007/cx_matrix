@@ -160,11 +160,56 @@ static_assert(is_near(square * square.inverse(), identity));
 static_assert(matrix<2, 2>{ 0.0, 2.0, 4.0, 0.0 }.inverse()
               == matrix<2, 2>{ 0.0, 0.25, 0.5, 0.0 });
 
+// The first element is almost zero.
+static_assert(is_near(matrix<2, 2>{ 0.1 + 0.2 - 0.3, 1.0, 1.0, 1.0 }.inverse(),
+                      matrix<2, 2>{ -1.0, 1.0, 1.0, 0.0 }));
+constexpr matrix<2, 2> small_column{ 9e-11, 1.0, 1.5e-10, 1.0 };
+static_assert(is_near(small_column * small_column.inverse(), identity));
+static_assert(is_near(matrix<1, 1>{ 1e-11 }.inverse() * 1e-11, matrix<1, 1>{ 1.0 }));
+
+// Rows change places only for a zero pivot, and then the largest element is the pivot.
+static_assert(matrix<2, 2>::forward_substitution(matrix<2, 2>{ 1.0, 2.0, 4.0, 3.0 },
+                                                 right_side).first
+              == matrix<2, 2>{ 1.0, 2.0, 0.0, -5.0 });
+static_assert(is_near(matrix<3, 3>::solve(matrix<3, 3>{ 0.0, 1.0, 1.0,
+                                                        1e-9, 1.0, 0.0,
+                                                        1.0, 0.0, 1.0 },
+                                          matrix<3, 1>{ 5.0, 2.0 + 1e-9, 4.0 }),
+                      matrix<3, 1>{ 1.0, 2.0, 3.0 }));
+// A large tolerance does not remove small elements of the solution.
+static_assert(matrix<2, 2>::solve(matrix<2, 2>{ 1.0, 2048.0, 1.0, 4096.0 },
+                                  matrix<2, 1>{ 0.0, 1.0 }, 1e-3)
+              == matrix<2, 1>{ -1.0, 1.0 / 2048.0 });
+// A small tolerance does not let a rounding error into the solution.
+constexpr double large = 1ull << 40;
+static_assert(is_near(matrix<2, 2>::solve(matrix<2, 2>{ 49.0, 49.0 * large, 1.0, large + 0.001 },
+                                          matrix<2, 1>{ 49.0, 1.0 }, 0.0),
+                      matrix<2, 1>{ 1.0, 0.0 }));
+// With a tolerance of zero, only an exact zero is no pivot.
+static_assert(matrix<2, 2>::solve(matrix<2, 2>{ 0.0, 1.0, 1.0, 0.0 },
+                                  matrix<2, 1>{ 2.0, 1.0 }, 0.0)
+              == matrix<2, 1>{ 1.0, 2.0 });
+
 constexpr matrix<3, 3> band{ 2.0, 1.0, 0.0,
                              1.0, 3.0, 1.0,
                              0.0, 1.0, 2.0 };
 static_assert(is_near(matrix<3, 3>::band_solve(band, matrix<3, 1>{ 4.0, 10.0, 8.0 }, 3.0),
                       matrix<3, 1>{ 1.0, 2.0, 3.0 }));
+
+// The solution is always (1, 1, 1). The second row has a zero inside the band.
+static_assert(is_near(matrix<3, 3>::band_solve(matrix<3, 3>{ 1.0, 1.0, 1.0,
+                                                             1.0, 3.0, 0.0,
+                                                             0.0, 1.0, 2.0 },
+                                               matrix<3, 1>{ 3.0, 4.0, 3.0 }, 5.0),
+                      matrix<3, 1>(1.0)));
+// The declared band is one element narrower than the upper part of the matrix.
+static_assert(is_near(matrix<3, 3>::band_solve(matrix<3, 3>{ 2.0, 1.0, 1.0,
+                                                             2.0, 3.0, 1.0,
+                                                             0.0, 1.0, 2.0 },
+                                               matrix<3, 1>{ 4.0, 6.0, 3.0 }, 3.0),
+                      matrix<3, 1>(1.0)));
+static_assert(matrix<1, 1>::band_solve(matrix<1, 1>{ 2.0 }, matrix<1, 1>{ 4.0 }, 1.0)
+              == matrix<1, 1>{ 2.0 });
 
 static_assert(matrix<2, 3>::dot_product(wide, square, 1) == 17.0);
 
@@ -173,6 +218,12 @@ constexpr matrix<2, 3> system{ 2.0, 4.0, 10.0,
 static_assert(system.gaussian_eliminate() == matrix<2, 3>{ 2.0, 4.0, 10.0, 0.0, 1.0, 2.0 });
 static_assert(system.gaussian_eliminate().row_reduce_from_gaussian()
               == matrix<2, 3>{ 1.0, 0.0, 1.0, 0.0, 1.0, 2.0 });
+
+// Rows of zeros at the bottom do not hide a pivot.
+static_assert(matrix<3, 2>{ 2.0, 4.0, 0.0, 3.0, 0.0, 0.0 }.row_reduce_from_gaussian()
+              == matrix<3, 2>{ 1.0, 0.0, 0.0, 1.0, 0.0, 0.0 });
+static_assert(matrix<2, 3>{ 0.0, 0.0, 5.0, 0.0, 0.0, 0.0 }.row_reduce_from_gaussian()
+              == matrix<2, 3>{ 0.0, 0.0, 1.0, 0.0, 0.0, 0.0 });
 
 
 template <class Function>
@@ -191,9 +242,20 @@ bool throws_domain_error(Function function)
 
 void check_errors()
 {
-    const matrix<2, 2> singular{ 1.0, 2.0, 2.0, 4.0 };
-    check(throws_domain_error([&] { matrix<2, 2>::solve(singular, right_side); }),
-          "solve rejects a singular matrix");
+    check(throws_domain_error([]
+          {
+              matrix<2, 2>::band_solve(matrix<2, 2>{ 0.0, 1.0, 1.0, 0.0 }, right_side, 3.0);
+          }),
+          "band_solve rejects a zero pivot");
+    check(throws_domain_error([] { matrix<2, 2>{ 1e-11, 1.0, 1e-12, 1.0 }.inverse(); }),
+          "inverse rejects a column of small elements");
+    check(throws_domain_error([]
+          {
+              // The last row is the sum of the other rows. The first element is 2^-34.
+              constexpr double small = 1.0 / (1ull << 34);
+              matrix<3, 3>{ small, 1.0, 1.0, 1.0, 0.0, 2.0, 1.0 + small, 1.0, 3.0 }.inverse();
+          }),
+          "inverse rejects a singular matrix with a small first element");
 
     bool out_of_range = false;
     try
@@ -213,6 +275,52 @@ void check_errors()
     partial.at(0, 0) = partial.at(1, 1) = std::numeric_limits<double>::quiet_NaN();
     check(!partial.is_error_matrix(), "a matrix with a number is not an error matrix");
     check(!int_matrix<2, 2>{}.is_error_matrix(), "an integer matrix is not an error matrix");
+}
+
+// Goes through all 3x3 matrices with the elements -1, 0 and 1. The determinant tells which of them
+// have exactly one solution.
+void check_all_small_systems()
+{
+    const matrix<3, 1> expected{ 1.0, -2.0, 3.0 };
+    const auto unit = matrix<3, 3>::create_identity();
+    int solved = 0;
+    int singular = 0;
+
+    for (int number = 0; number < 19683; ++number)
+    {
+        matrix<3, 3> mat{};
+        int digits = number;
+        for (auto& row : mat)
+        {
+            for (auto& elem : row)
+            {
+                elem = digits % 3 - 1;
+                digits /= 3;
+            }
+        }
+
+        const auto minor = [&mat](const int first, const int second)
+        {
+            return mat.at(1, first) * mat.at(2, second) - mat.at(1, second) * mat.at(2, first);
+        };
+        const double determinant = mat.at(0, 0) * minor(1, 2) - mat.at(0, 1) * minor(0, 2)
+                                   + mat.at(0, 2) * minor(0, 1);
+        const auto values = mat * expected;
+
+        if (determinant == 0.0)
+        {
+            singular += throws_domain_error([&] { matrix<3, 3>::solve(mat, values); })
+                        && throws_domain_error([&] { mat.inverse(); });
+        }
+        else
+        {
+            solved += is_near(matrix<3, 3>::solve(mat, values), expected)
+                      && is_near(mat * mat.inverse(), unit);
+        }
+    }
+
+    check(solved > 0 && singular > 0 && solved + singular == 19683,
+          "solve and inverse give the solution or reject a singular matrix");
 }
 
 void check_swap()
@@ -270,6 +378,7 @@ void check_rows()
 int main()
 {
     check_errors();
+    check_all_small_systems();
     check_swap();
     check_raw_data();
     check_streams();
