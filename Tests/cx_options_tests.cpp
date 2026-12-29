@@ -34,7 +34,8 @@ constexpr std::uint64_t random_number(const std::uint64_t increment, const int p
     return generator();
 }
 
-static_assert(random_number(7u, 3) == random_number(7u, 3));
+// The same seed gives the same numbers in each version of the library.
+static_assert(random_number(7u, 3) == 7245125711766u);
 static_assert(random_number(7u, 3) != random_number(7u, 4));
 static_assert(random_number(7u, 3) != random_number(9u, 3));
 

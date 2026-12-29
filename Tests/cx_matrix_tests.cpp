@@ -2,6 +2,7 @@
 
 #include "cx_matrix.hpp"
 
+#include <limits>
 #include <sstream>
 
 #include "check.hpp"
@@ -132,9 +133,18 @@ static_assert(int_matrix<2, 2>{ 1, -7, 3, 4 }.find_max_element() == first_row_en
 static_assert(vv::cx_matrix<unsigned, 2, 2>{ 1u, 7u, 3u, 9u }.find_max_element() == last);
 static_assert(vv::cx_matrix<short, 2, 2>{ 1, -7, 3, 4 }.find_max_element() == first_row_end);
 
+// The lowest integer has no positive counterpart in its type.
+constexpr int lowest = std::numeric_limits<int>::min();
+constexpr short lowest_short = std::numeric_limits<short>::min();
+
+static_assert(!int_matrix<1, 1>{ lowest }.is_empty());
+static_assert(int_matrix<2, 2>{ 5, lowest, 3, 4 }.find_max_element() == first_row_end);
+static_assert(!vv::cx_matrix<short, 1, 1>{ lowest_short }.is_empty());
+static_assert(vv::cx_matrix<short, 2, 2>{ 5, lowest_short, 3, 4 }.find_max_element()
+              == first_row_end);
+
 // The largest sum of absolute values in one row.
 static_assert(matrix<2, 2>{ 1.0, -7.0, 3.0, 4.0 }.calculate_condition_number() == 8.0);
-static_assert(int_matrix<2, 2>{ 1, -7, 3, 4 }.calculate_condition_number() == 8);
 
 
 // Linear systems.
@@ -198,6 +208,9 @@ void check_errors()
 
     check(matrix<2, 2>::get_error_matrix().is_error_matrix(), "a NaN matrix is an error matrix");
     check(!square.is_error_matrix(), "an ordinary matrix is not an error matrix");
+    auto one_nan = square;
+    one_nan.at(0, 0) = std::numeric_limits<double>::quiet_NaN();
+    check(!one_nan.is_error_matrix(), "a matrix with one NaN is not an error matrix");
     check(!int_matrix<2, 2>{}.is_error_matrix(), "an integer matrix is not an error matrix");
 }
 

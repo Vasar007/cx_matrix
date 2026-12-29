@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   tests:
-    # The branch rules require these names. Keep versions out of them.
+    # Branch rules can require these names. Keep versions out of them.
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15

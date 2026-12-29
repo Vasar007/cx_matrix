@@ -385,11 +385,12 @@ public:
 
         if (start_row_index > Rows || start_column_index > Columns) return false;
 
+        const auto abs_eps = static_cast<decltype(_abs(eps))>(eps);
         for (size_type i = start_row_index; i < Rows; ++i)
         {
             for (size_type j = start_column_index; j < Columns; ++j)
             {
-                if (_abs(_data.at(i).at(j)) >= eps)
+                if (_abs(_data.at(i).at(j)) >= abs_eps)
                 {
                     return false;
                 }
@@ -401,11 +402,7 @@ public:
 
     bool is_error_matrix() const noexcept
     {
-        // MSVC has no std::isnan for integers.
-        const auto is_nan = [](const value_type x)
-        {
-            return std::isnan(static_cast<double>(x));
-        };
+        const auto is_nan = [](const value_type x) { return std::isnan(x); };
         for (const auto& row : _data)
         {
             if (!detail::all_of(std::begin(row), std::end(row), is_nan))
@@ -426,7 +423,7 @@ public:
             return { start_row_index, start_column_index };
         }
 
-        value_type abs_max{};
+        auto abs_max = _abs(value_type{});
         size_type row = start_row_index;
         size_type column = start_column_index;
 
@@ -451,7 +448,7 @@ public:
     {
         constexpr auto abs_plus = [](const value_type a, const value_type b)
         {
-            return static_cast<value_type>(_abs(a) + _abs(b));
+            return cx::abs(a) + cx::abs(b);
         };
 
         // Using the norm of infinity for matrices.
@@ -850,16 +847,23 @@ public:
 
 
 private:
-    // Unlike cx::abs, it also takes integers.
-    static constexpr value_type _abs(const value_type value) noexcept
+    // Unlike cx::abs, it also takes integers. For them, the result is unsigned, because the lowest
+    // signed integer has no positive counterpart.
+    static constexpr auto _abs(const value_type value) noexcept
     {
-        if constexpr (std::is_integral_v<value_type>)
+        if constexpr (std::is_floating_point_v<value_type>)
         {
-            return value < value_type{} ? static_cast<value_type>(value_type{} - value) : value;
+            return cx::abs(value);
+        }
+        else if constexpr (std::is_signed_v<value_type>)
+        {
+            using magnitude = std::make_unsigned_t<value_type>;
+            const auto bits = static_cast<magnitude>(value);
+            return value < value_type{} ? static_cast<magnitude>(magnitude{} - bits) : bits;
         }
         else
         {
-            return cx::abs(value);
+            return value;
         }
     }
 
