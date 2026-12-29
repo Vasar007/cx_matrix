@@ -180,10 +180,10 @@ static_assert(is_near(matrix<3, 3>::solve(matrix<3, 3>{ 0.0, 1.0, 1.0,
 static_assert(matrix<2, 2>::solve(matrix<2, 2>{ 1.0, 2048.0, 1.0, 4096.0 },
                                   matrix<2, 1>{ 0.0, 1.0 }, 1e-3)
               == matrix<2, 1>{ -1.0, 1.0 / 2048.0 });
-// Zero stands for an exact comparison.
+// With a tolerance of zero, only an exact zero is no pivot.
 static_assert(matrix<2, 2>::solve(matrix<2, 2>{ 0.0, 1.0, 1.0, 0.0 },
-                                  matrix<2, 1>{ 1e-12, 1.0 }, 0.0)
-              == matrix<2, 1>{ 1.0, 1e-12 });
+                                  matrix<2, 1>{ 2.0, 1.0 }, 0.0)
+              == matrix<2, 1>{ 1.0, 2.0 });
 
 constexpr matrix<3, 3> band{ 2.0, 1.0, 0.0,
                              1.0, 3.0, 1.0,

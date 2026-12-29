@@ -595,10 +595,9 @@ public:
 
         const auto result_of_forw_subs = forward_substitution(A, b, eps);
 
-        // A tolerance above EPS is only for the pivots. In the solution, it can remove a small
+        // The tolerance is only for the pivots. In the solution, a large one can remove a small
         // element that the other elements depend on.
-        return backward_substitution(result_of_forw_subs.first, result_of_forw_subs.second,
-                                     std::min(eps, EPS));
+        return backward_substitution(result_of_forw_subs.first, result_of_forw_subs.second);
     }
 
 
