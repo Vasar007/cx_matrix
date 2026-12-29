@@ -83,7 +83,7 @@ private:
         // Calculate output function (XSH RR), uses old state for max ILP.
         std::uint64_t xorshifted = ((oldstate >> 18u) ^ oldstate) >> 27u;
         std::uint64_t rot = oldstate >> 59u;
-        return (xorshifted >> rot) | (xorshifted << ((-rot) & 31));
+        return (xorshifted >> rot) | (xorshifted << ((0 - rot) & 31));
     }
 };
 

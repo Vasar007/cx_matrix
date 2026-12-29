@@ -610,8 +610,8 @@ namespace cx
       FloatingPoint x,
       typename std::enable_if<std::is_floating_point<FloatingPoint>::value>::type* = nullptr)
   {
-    return x == FloatingPoint{-1} ? detail::pi()/FloatingPoint{-2} :
-    x == FloatingPoint{1} ? detail::pi()/FloatingPoint{2} :
+    return x == FloatingPoint{-1} ? static_cast<FloatingPoint>(detail::pi()/-2.0l) :
+    x == FloatingPoint{1} ? static_cast<FloatingPoint>(detail::pi()/2.0l) :
     x > FloatingPoint{-1} && x < FloatingPoint{1} ?
       detail::asin_series(x, x, 1, x*x*x/FloatingPoint{2}) :
       throw err::asin_domain_error;
@@ -631,7 +631,8 @@ namespace cx
   {
     return x == FloatingPoint{-1} ? static_cast<FloatingPoint>(detail::pi()) :
       x == FloatingPoint{1} ? 0 :
-      x > FloatingPoint{-1} && x < FloatingPoint{1} ? detail::pi()/FloatingPoint{2} - asin(x) :
+      x > FloatingPoint{-1} && x < FloatingPoint{1} ?
+        static_cast<FloatingPoint>(detail::pi()/2.0l - asin(x)) :
       throw err::acos_domain_error;
   }
   template <typename Integral>
@@ -1027,14 +1028,14 @@ namespace cx
     constexpr T logGT(T x)
     {
       return x > T{0.25} ? log(x, T{0}) :
-        logGT<T>(x * e() * e() * e() * e() * e()) - T{5};
+        logGT<T>(static_cast<T>(x * e() * e() * e() * e() * e())) - T{5};
     }
     // if x >= 2e10, we will divide by e^5 repeatedly until x < 2e10
     template <typename T>
     constexpr T logLT(T x)
     {
       return x < T{1024} ? log(x, T{0}) :
-        logLT<T>(x / (e() * e() * e() * e() * e())) + T{5};
+        logLT<T>(static_cast<T>(x / (e() * e() * e() * e() * e()))) + T{5};
     }
   }
   template <typename FloatingPoint>
@@ -1252,8 +1253,8 @@ namespace cx
       FloatingPoint x,
       typename std::enable_if<std::is_floating_point<FloatingPoint>::value>::type* = nullptr)
   {
-    return true ? detail::erf(x, x, FloatingPoint{1}, 1, -1, x*x*x)
-      * detail::two_over_root_pi() :
+    return true ? static_cast<FloatingPoint>(
+        detail::erf(x, x, FloatingPoint{1}, 1, -1, x*x*x) * detail::two_over_root_pi()) :
       throw err::erf_runtime_error;
   }
   template <typename Integral>
